@@ -23,7 +23,10 @@
       margin: 0; background: var(--paper); color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
       line-height: 1.68; -webkit-font-smoothing: antialiased; padding: 44px 24px 96px;
+      font-variant-numeric: tabular-nums; overflow-x: clip;
     }
+    ::selection { background: #d9e7dc; color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
     .page { max-width: 960px; margin: 0 auto; }
     .serif { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; }
     .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.88em; }
@@ -33,8 +36,14 @@
     h1.title { font-size: 28px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.02em; }
     .meta-line { color: var(--muted); font-size: 13px; margin: 0; }
 
-    .reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.55s var(--ease), transform 0.55s var(--ease); }
-    .reveal.visible { opacity: 1; transform: translateY(0); }
+    .reveal { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.55s var(--ease), transform 0.55s var(--ease); }
+      .reveal.visible { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ring-fill, .dim-fill { transition: none; }
+    }
 
     /* Inverted Pyramid Top Hero */
     .hero-card { background: var(--surface); border: 1px solid var(--rule); padding: 28px 30px; margin-bottom: 22px; }
@@ -85,6 +94,13 @@
     .tag-draft { color: var(--draft); background: var(--draft-bg); }
     .tag-fast { color: var(--fast); background: var(--fast-bg); }
     .tag-opus { color: var(--opus); background: var(--opus-bg); }
+    .tag-p0 { color: #fff; background: var(--draft); }
+    .tag-p1 { color: var(--draft); background: var(--draft-bg); }
+    .tag-p2 { color: var(--semi); background: var(--semi-bg); }
+    .tag-p3 { color: #55514a; background: #eeeae1; }
+    .tag-done { color: var(--pro); background: var(--pro-bg); }
+    .tag-part { color: var(--semi); background: var(--semi-bg); }
+    .tag-skip { color: var(--muted); background: #eeeae1; }
 
     .arch-layer { background: var(--paper); border: 1px solid var(--rule); padding: 10px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .res-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
@@ -137,7 +153,7 @@
         <p class="sec-sub">低风险、中风险与「高风险高收益」建议修；「高风险中低收益」自动豁免不修</p>
       </div>
       <table>
-        <thead><tr><th>改造项</th><th>风险 × 收益</th><th>推荐模型</th><th>执行方式与人话说明</th></tr></thead>
+        <thead><tr><th>级别</th><th>改造项</th><th>风险 × 收益</th><th>推荐模型</th><th>执行方式与人话说明</th></tr></thead>
         <tbody id="action-body"></tbody>
       </table>
     </section>
@@ -148,6 +164,12 @@
       <div class="drawer-body">
         <div id="arch-stack"></div>
         <div class="res-grid" id="resilience-cards"></div>
+        <h4 style="font-size:13.5px;margin:20px 0 8px;">走查覆盖表（哪些查了、哪些没查）</h4>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;">没查的区块必须写明原因，不当作「没问题」。</p>
+        <table>
+          <thead><tr><th>区块</th><th>状态</th><th>依据或未覆盖原因</th></tr></thead>
+          <tbody id="coverage-body"></tbody>
+        </table>
       </div>
     </details>
 
@@ -157,6 +179,11 @@
         <table>
           <thead><tr><th>控件大类</th><th>现状</th><th>建议</th><th>说明</th></tr></thead>
           <tbody id="frontend-body"></tbody>
+        </table>
+        <h4 style="font-size:13.5px;margin:20px 0 8px;">前端十节评分（0–4）</h4>
+        <table>
+          <thead><tr><th>区块</th><th>评分</th><th>关键发现</th></tr></thead>
+          <tbody id="frontend-sections"></tbody>
         </table>
       </div>
     </details>
@@ -168,6 +195,11 @@
           <span class="tag tag-pro">专业</span> 可复用 · <span class="tag tag-semi">半手写</span> 带补丁 · <span class="tag tag-draft">手写草稿</span> 建议重写
         </p>
         <div id="backend-tree"></div>
+        <h4 style="font-size:13.5px;margin:20px 0 8px;">后端十一节评分（0–4）</h4>
+        <table>
+          <thead><tr><th>区块</th><th>评分</th><th>关键发现</th></tr></thead>
+          <tbody id="backend-sections"></tbody>
+        </table>
       </div>
     </details>
 
@@ -190,6 +222,8 @@
         </table>
         <h4 style="font-size:13.5px;margin:18px 0 8px;">虽然丑但别乱动（高风险 × 中低收益豁免）</h4>
         <ul id="exemption-list" style="margin:0;padding-left:18px;font-size:13px;color:var(--muted);"></ul>
+        <h4 style="font-size:13.5px;margin:18px 0 8px;">已经不错，保持住</h4>
+        <ul id="positive-list" style="margin:0;padding-left:18px;font-size:13px;color:var(--muted);"></ul>
       </div>
     </details>
   </div>
@@ -217,9 +251,28 @@
         { name: "发布就绪与可测性", score: 8, max: 10 }
       ],
       actions: [
-        { name: "合并 3 套重复扫描按钮", riskPayoff: "低风险 · 中收益", model: "fast", desc: "合并统一：结构完全一致，只换入参即可，轻量模型单文件秒改。" },
-        { name: "目录聚合改祖先哈希索引", riskPayoff: "低风险 · 高收益", model: "fast", desc: "重写小模块：先锁单测快照，O(n²) 降为 O(n)，轻量模型可独立完成。" },
-        { name: "补齐删除命令窗口鉴权", riskPayoff: "高风险 · 高收益", model: "opus", desc: "重写小模块：涉及多窗口权限边界，需高阶推理模型先锁契约再改。" }
+        { severity: "p0", name: "补齐删除命令窗口鉴权", riskPayoff: "高风险 · 高收益", model: "opus", desc: "重写小模块：涉及多窗口权限边界，需高阶推理模型先锁契约再改。" },
+        { severity: "p1", name: "目录聚合改祖先哈希索引", riskPayoff: "低风险 · 高收益", model: "fast", desc: "重写小模块：先锁单测快照，O(n²) 降为 O(n)，轻量模型可独立完成。" },
+        { severity: "p2", name: "合并 3 套重复扫描按钮", riskPayoff: "低风险 · 中收益", model: "fast", desc: "合并统一：结构完全一致，只换入参即可，轻量模型单文件秒改。" }
+      ],
+      frontendSections: [
+        { name: "可访问性", score: 2, note: "对比度达标；触控目标与部分标签缺失。" },
+        { name: "字体排印", score: 3, note: "层级清楚，正文行宽偏长。" },
+        { name: "布局与间距", score: 3, note: "栅格稳定，空态高度未预留。" },
+        { name: "色彩与主题", score: 2, note: "令牌齐；暗色只是反相。" },
+        { name: "动效", score: 2, note: "有入场动画，缺 reduced-motion 替代。" },
+        { name: "状态枚举", score: 1, note: "多数控件无 loading / error。" },
+        { name: "加固与国际化", score: 2, note: "长文案截断，RTL 未处理。" },
+        { name: "前端性能", score: 3, note: "首屏图已压；列表未虚拟化。" },
+        { name: "响应式", score: 3, note: "断点合理，触屏拖拽未验证。" },
+        { name: "实现完整性", score: 2, note: "两套弹窗并存。" }
+      ],
+      coverage: [
+        { area: "前端 · 可访问性", status: "done", evidence: "对比度与触控目标逐屏实测，见抽屉 02。" },
+        { area: "前端 · 实现完整性", status: "partial", evidence: "源码已查；无浏览器工具，渲染未验证。" },
+        { area: "后端 · 数据与迁移", status: "done", evidence: "迁移文件与约束已逐条核对。" },
+        { area: "后端 · 并发", status: "skipped", evidence: "项目无并发路径，不适用。" },
+        { area: "测试质量", status: "partial", evidence: "只读了测试目录，未运行。" }
       ],
       archLayers: [
         { title: "界面交互层", items: ["主窗口", "托盘面板", "设置页"], note: "只通过标准接口请求后端" },
@@ -233,6 +286,19 @@
       ],
       frontendInventory: [
         { category: "扫描触发按钮", variants: "3 个页面各自手写", action: "合并标准组件", note: "仅菜单文案与事件名不同。" }
+      ],
+      backendSections: [
+        { name: "分层与模块", score: 2, note: "控制器里混了业务规则。" },
+        { name: "API 契约", score: 3, note: "状态码正确；列表接口未分页。" },
+        { name: "数据与持久化", score: 2, note: "缺唯一约束，迁移不可逆。" },
+        { name: "鉴权", score: 1, note: "查询未按租户过滤。" },
+        { name: "输入与注入", score: 3, note: "参数化到位；一处动态排序。" },
+        { name: "并发", score: 3, note: "有信号量；一处锁跨 await。" },
+        { name: "错误处理", score: 2, note: "两处空 catch。" },
+        { name: "韧性", score: 2, note: "无超时与熔断。" },
+        { name: "可观测性", score: 2, note: "有日志，无请求 ID。" },
+        { name: "测试", score: 1, note: "只覆盖 happy path。" },
+        { name: "依赖", score: 3, note: "一处重复 HTTP 客户端。" }
       ],
       backendTree: {
         name: "核心服务入口", provenance: "pro", desc: "参数检查与错误翻译",
@@ -249,11 +315,18 @@
       ],
       exemptions: [
         "系统隐私项规则库（高风险 · 低收益）：规则长期稳定，重写极易漏掉平台兼容细节，不修。"
+      ],
+      positives: [
+        "扫描流程的取消与状态回滚走的是同一套逻辑，没有各自为政。",
+        "设置页表单的空态与错误态都有，说明基础交互已被认真对待。"
       ]
     };
 
     const provMap = { pro: ["tag-pro", "专业"], semi: ["tag-semi", "半手写"], draft: ["tag-draft", "手写草稿"] };
     const modelMap = { fast: ["tag-fast", "轻量快速模型"], opus: ["tag-opus", "高阶推理模型"] };
+    const sevMap = { p0: ["tag-p0", "P0"], p1: ["tag-p1", "P1"], p2: ["tag-p2", "P2"], p3: ["tag-p3", "P3"] };
+    const covMap = { done: ["tag-done", "已查"], partial: ["tag-part", "部分"], skipped: ["tag-skip", "未查"] };
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
     function renderAll() {
       const d = window.REPORT_DATA;
@@ -262,55 +335,82 @@
       document.getElementById("score-verdict").textContent = `满分 100 · ${d.verdict}`;
       document.getElementById("plain-summary").textContent = d.plainSummary || "";
 
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const ring = document.getElementById("score-ring");
-      setTimeout(() => { ring.style.strokeDashoffset = 440 - (440 * d.totalScore) / 100; }, 100);
-      let cur = 0;
-      const timer = setInterval(() => {
-        cur = Math.min(d.totalScore, cur + Math.max(1, Math.ceil(d.totalScore / 28)));
-        document.getElementById("score-num").textContent = cur;
-        if (cur >= d.totalScore) clearInterval(timer);
-      }, 24);
+      ring.style.strokeDashoffset = 440 - (440 * d.totalScore) / 100;
+      document.getElementById("score-num").textContent = d.totalScore;
+      if (!reduce) {
+        ring.style.strokeDashoffset = 440;
+        setTimeout(() => { ring.style.strokeDashoffset = 440 - (440 * d.totalScore) / 100; }, 100);
+        let cur = 0;
+        document.getElementById("score-num").textContent = 0;
+        const timer = setInterval(() => {
+          cur = Math.min(d.totalScore, cur + Math.max(1, Math.ceil(d.totalScore / 28)));
+          document.getElementById("score-num").textContent = cur;
+          if (cur >= d.totalScore) clearInterval(timer);
+        }, 24);
+      }
 
       document.getElementById("kpi-quartet").innerHTML = (d.kpis || []).map(k =>
-        `<div class="kpi"><div class="kpi-val serif">${k.val}</div><div class="kpi-lbl">${k.lbl}</div></div>`).join("");
+        `<div class="kpi"><div class="kpi-val serif">${esc(k.val)}</div><div class="kpi-lbl">${esc(k.lbl)}</div></div>`).join("");
 
       document.getElementById("dim-bars").innerHTML = d.dimensions.map(dim => `
-        <div class="dim-row">
-          <span>${dim.name}</span>
-          <div class="dim-track"><div class="dim-fill" data-pct="${(dim.score / dim.max) * 100}"></div></div>
+        <div class="dim-row" role="group" aria-label="${esc(dim.name)} ${dim.score} / ${dim.max}">
+          <span>${esc(dim.name)}</span>
+          <div class="dim-track" role="progressbar" aria-valuenow="${dim.score}" aria-valuemin="0" aria-valuemax="${dim.max}"><div class="dim-fill" data-pct="${(dim.score / dim.max) * 100}"></div></div>
           <span class="mono" style="text-align:right">${dim.score}/${dim.max}</span>
         </div>`).join("");
-      setTimeout(() => { document.querySelectorAll(".dim-fill").forEach(el => { el.style.width = el.dataset.pct + "%"; }); }, 160);
+      if (reduce) {
+        document.querySelectorAll(".dim-fill").forEach(el => { el.style.width = el.dataset.pct + "%"; });
+      } else {
+        setTimeout(() => { document.querySelectorAll(".dim-fill").forEach(el => { el.style.width = el.dataset.pct + "%"; }); }, 160);
+      }
 
-      document.getElementById("action-body").innerHTML = (d.actions || []).map(a => {
+      const sevOrder = { p0: 0, p1: 1, p2: 2, p3: 3 };
+      document.getElementById("action-body").innerHTML = (d.actions || [])
+        .slice().sort((a, b) => (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9))
+        .map(a => {
         const [mCls, mLbl] = modelMap[a.model] || modelMap.fast;
-        return `<tr><td><strong>${a.name}</strong></td><td>${a.riskPayoff}</td><td><span class="tag ${mCls}">${mLbl}</span></td><td>${a.desc}</td></tr>`;
+        const [sCls, sLbl] = sevMap[a.severity] || sevMap.p2;
+        return `<tr><td><span class="tag ${sCls}">${sLbl}</span></td><td><strong>${esc(a.name)}</strong></td><td>${esc(a.riskPayoff)}</td><td><span class="tag ${mCls}">${mLbl}</span></td><td>${esc(a.desc)}</td></tr>`;
       }).join("");
 
       document.getElementById("arch-stack").innerHTML = (d.archLayers || []).map(l =>
-        `<div class="arch-layer"><div><strong>${l.title}</strong> <span style="color:var(--muted);font-size:12px;">${l.note || ""}</span></div><div class="mono" style="font-size:12px;">${(l.items || []).join(" · ")}</div></div>`).join("");
+        `<div class="arch-layer"><div><strong>${esc(l.title)}</strong> <span style="color:var(--muted);font-size:12px;">${esc(l.note)}</span></div><div class="mono" style="font-size:12px;">${(l.items || []).map(esc).join(" · ")}</div></div>`).join("");
 
       document.getElementById("resilience-cards").innerHTML = (d.resilience || []).map(r =>
-        `<div class="res-card"><h3>${r.title}</h3><p>${r.body}</p></div>`).join("");
+        `<div class="res-card"><h3>${esc(r.title)}</h3><p>${esc(r.body)}</p></div>`).join("");
+
+      document.getElementById("coverage-body").innerHTML = (d.coverage || []).map(c => {
+        const [cls, lbl] = covMap[c.status] || covMap.skipped;
+        return `<tr><td><strong>${esc(c.area)}</strong></td><td><span class="tag ${cls}">${lbl}</span></td><td>${esc(c.evidence)}</td></tr>`;
+      }).join("");
 
       document.getElementById("frontend-body").innerHTML = (d.frontendInventory || []).map(f =>
-        `<tr><td><strong>${f.category}</strong></td><td>${f.variants}</td><td>${f.action}</td><td>${f.note}</td></tr>`).join("");
+        `<tr><td><strong>${esc(f.category)}</strong></td><td>${esc(f.variants)}</td><td>${esc(f.action)}</td><td>${esc(f.note)}</td></tr>`).join("");
+
+      document.getElementById("frontend-sections").innerHTML = (d.frontendSections || []).map(s =>
+        `<tr><td><strong>${esc(s.name)}</strong></td><td class="mono">${s.score} / 4</td><td>${esc(s.note)}</td></tr>`).join("");
 
       function buildTree(node) {
         const [cls, lbl] = provMap[node.provenance] || provMap.draft;
         const badge = `<span class="tag ${cls}">${lbl}</span>`;
-        if (!node.children || !node.children.length) return `<div class="tree-leaf">${node.name} ${badge} <span style="color:var(--muted)">${node.desc || ""}</span></div>`;
-        return `<details class="tree-node" open><summary>${node.name} ${badge} <span style="color:var(--muted)">${node.desc || ""}</span></summary>${node.children.map(buildTree).join("")}</details>`;
+        if (!node.children || !node.children.length) return `<div class="tree-leaf">${esc(node.name)} ${badge} <span style="color:var(--muted)">${esc(node.desc)}</span></div>`;
+        return `<details class="tree-node" open><summary>${esc(node.name)} ${badge} <span style="color:var(--muted)">${esc(node.desc)}</span></summary>${node.children.map(buildTree).join("")}</details>`;
       }
       document.getElementById("backend-tree").innerHTML = buildTree(d.backendTree);
 
+      document.getElementById("backend-sections").innerHTML = (d.backendSections || []).map(s =>
+        `<tr><td><strong>${esc(s.name)}</strong></td><td class="mono">${s.score} / 4</td><td>${esc(s.note)}</td></tr>`).join("");
+
       document.getElementById("perf-body").innerHTML = (d.perfLosses || []).map(p =>
-        `<tr><td><strong>${p.category}</strong><div class="mono">${p.location}</div></td><td>${p.issue}</td><td>${p.fix}</td><td>${p.impact}</td></tr>`).join("");
+        `<tr><td><strong>${esc(p.category)}</strong><div class="mono">${esc(p.location)}</div></td><td>${esc(p.issue)}</td><td>${esc(p.fix)}</td><td>${esc(p.impact)}</td></tr>`).join("");
 
       document.getElementById("audit-body").innerHTML = (d.deepAudit || []).map(a =>
-        `<tr><td><strong>${a.domain}</strong><div class="mono">${a.location}</div></td><td>${a.issue}</td><td>${a.fix}</td><td>${a.impact}</td></tr>`).join("");
+        `<tr><td><strong>${esc(a.domain)}</strong><div class="mono">${esc(a.location)}</div></td><td>${esc(a.issue)}</td><td>${esc(a.fix)}</td><td>${esc(a.impact)}</td></tr>`).join("");
 
-      document.getElementById("exemption-list").innerHTML = (d.exemptions || []).map(e => `<li>${e}</li>`).join("");
+      document.getElementById("exemption-list").innerHTML = (d.exemptions || []).map(e => `<li>${esc(e)}</li>`).join("");
+      document.getElementById("positive-list").innerHTML = (d.positives || []).map(e => `<li>${esc(e)}</li>`).join("");
     }
 
     const io = new IntersectionObserver(entries => {

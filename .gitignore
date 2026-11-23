@@ -2,3 +2,6 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# local pre-edit backups (see docs: back up before modifying core files)
+backups/

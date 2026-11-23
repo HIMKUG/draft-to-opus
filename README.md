@@ -28,6 +28,7 @@
   - [Stage 3 · 宏观架构与发布就绪](#stage-3--宏观架构与发布就绪)
 - [风险 × 收益矩阵与模型分层路由](#-风险--收益矩阵与模型分层路由)
 - [健康分评分标准](#-健康分评分标准100-分)
+- [审查纪律](#-审查纪律)
 - [阶段 2 · Editorial HTML 报告](#-阶段-2-editorial-html-报告)
 - [阶段 3 · 安全优先的模型分层执行](#-阶段-3-安全优先的模型分层执行)
 - [仓库结构](#-仓库结构)
@@ -122,20 +123,21 @@ flowchart TD
 
 2. **叶子代码信号采集**
 
-| 层面 | 典型信号 | 判据 |
+| 层面 | 清单文件 | 走查维度 |
 | :--- | :--- | :--- |
-| **前端** | 裸 HTML 控件、硬编码颜色/间距/字号 | 是否已存在设计令牌却未使用 |
-| | 重复的 `@keyframes` | 同名或等价动画在多处复制 |
-| | 未节流的 `scroll` / `resize` | 高频事件直接绑定重计算 |
-| | DOM 读写交错（layout thrashing） | 循环内读 `offsetHeight` 后立即写 `style` |
-| | 未优化的大资源 | 未压缩图片、未做 tree-shaking 的打包产物 |
-| **后端与数学** | 按 [perf-math-checklist](references/perf-math-checklist.md) 逐项走查 | 算法、数值、内存、I/O、并发、渲染、容错七类 |
-| **卫生** | 静默 `catch {}`、硬编码密钥/路径/端口、不安全查询或路径拼接 | 失败被吞、注入面暴露 |
+| **前端** | [`frontend-audit.md`](references/frontend-audit.md) | 十节：可访问性、字体排印、布局与间距、色彩与主题、动效、状态矩阵、加固与国际化、前端性能、响应式、实现完整性 |
+| **后端** | [`backend-audit.md`](references/backend-audit.md) | 十一节：分层与模块、API 契约、数据与持久化、鉴权、输入与注入、并发、错误处理、韧性、可观测性、测试、依赖 |
+| **性能与数学** | [`perf-math-checklist.md`](references/perf-math-checklist.md) | 算法、数值、内存、I/O 与缓存、并发、渲染与资源、容错、测量纪律 |
+| **横切异味** | [`full-spectrum-audit.md`](references/full-spectrum-audit.md) | 六大模块异味、安全卫生、数据与迁移、跨语言代码异味、可观测与发布 |
 
-3. **性能与数学走查范围**
-   见 [`references/perf-math-checklist.md`](references/perf-math-checklist.md)：
-   二次/三次复杂度、ReDoS、浮点与 Kahan/Welford、时间与时区、编码越界、
-   数据结构错配、DB 索引与 `OFFSET`、N+1、热路径克隆、跨 `await` 持锁等。
+3. **每条发现必须带数**
+   N+1 写清 `1 + N` 与真实 N；内存泄漏指名哪个监听器或订阅；
+   `O(n²)` 指名两个循环；对比度写实测比值；性能写实测或可算的 ms。
+   没有数字的「慢」「乱」「重」不算发现。
+
+4. **两类证据分开记**
+   确定性发现（源码命中、实测对比度、可算的 px/ms）进行动清单；
+   主观判断（观感、气质、「感觉重」）只进建议区，不升级为 P0，也不触发重写。
 
 ### Stage 2 · 中层涌现（按目录与调用图聚合）
 
@@ -145,6 +147,8 @@ Stage 1 的证据**按目录与调用图聚合**，不重新扫描源码，只�
    将控件归入六类 —— Selection / Input / Overlay / Navigation / Feedback / Data Display ——
    并判定每一类应「**仅统一令牌**」还是「**合并标准组件**」。
    执行 **Duplication Over Coupling**：结构重复可以合并，但**绝不跨业务域合并逻辑**。
+   同时记录每类变体的**状态覆盖**：同一控件在一部分变体里有 loading / error，另一部分没有，
+   这是合并阻塞项而不是细节；同一控件两套并行实现、同一取值混用不同令牌，计入设计系统漂移。
 
 2. **后端模块树与六大中等异味**
    为每个模块标注**血统**（`pro` / `semi` / `draft`）与**入度（fan-in）**：
@@ -159,9 +163,13 @@ Stage 1 的证据**按目录与调用图聚合**，不重新扫描源码，只�
    | Data Clumps | 同一组 4+ 参数在多个函数间成组传递 | 契约分散、易漏改 |
 
 3. **安全、数据与测试边界**
-   见 [`references/full-spectrum-audit.md`](references/full-spectrum-audit.md)：
-   IDOR / 越权、跨文件注入、幂等性、标志位汤 vs 状态机、原子事务、契约漂移、
-   重复依赖库、只测happy path 或过度 mock 的测试。
+   见 [`references/backend-audit.md`](references/backend-audit.md) 第 4–11 节与
+   [`references/full-spectrum-audit.md`](references/full-spectrum-audit.md)：
+   IDOR / 越权 / 多租户隔离、SQL / 命令 / 路径 / SSRF / XSS / CSRF / CORS / 批量赋值、
+   幂等性与原子事务、标志位汤 vs 状态机、约束漂移与不可逆迁移、
+   锁跨 `await`、扇出无上限、错误吞没与异常链、超时 / 退避 / 熔断 / 舱壁、
+   结构化日志与脱敏、负向测试缺失、重复依赖库。
+   每个安全边界要么给出已存在的负向测试，要么把缺失本身作为发现。
 
 4. **误报过滤**
    把「丑但稳定」「有意为之」的设计移入 **虽然丑但别乱动** 豁免清单 ——
@@ -183,11 +191,12 @@ Stage 1 的证据**按目录与调用图聚合**，不重新扫描源码，只�
 
 | 门禁 | 检查内容 |
 | :--- | :--- |
-| Accessibility & i18n | 键盘可达、焦点可见、可访问名称、文案是否硬编码 |
-| Build / CI 可移植性 | 路径分隔符、大小写假设、平台相关命令 |
-| Schema 迁移可逆性 | 是否可回滚、是否向后兼容 |
-| FinOps | 付费/AI 接口是否有限流与缓存，避免无限额度消耗 |
-| 可运维性文档 | `.env.example`、启动与排障 Runbook |
+| Accessibility & i18n | 键盘可达、焦点可见、可访问名称、文案是否硬编码（见 frontend-audit 第 1、7 节） |
+| Build / CI 可移植性 | 路径分隔符、大小写假设、平台相关命令、运行时版本是否钉住、原生依赖 |
+| Schema 迁移可逆性 | 是否可回滚、是否向后兼容、大表锁窗预估 |
+| FinOps | 付费/AI 接口是否有限流、缓存与单租户预算 |
+| 可运维性文档 | `.env.example`、缺配置即启动失败、回滚 Runbook、死信重放流程 |
+| 依赖态势 | 锁文件已提交、审计命令与结果、每个用途只保留一个库 |
 
 ---
 
@@ -208,10 +217,23 @@ Stage 1 的证据**按目录与调用图聚合**，不重新扫描源码，只�
 | :--- | :--- | :--- | :--- |
 | **轻量快速** | 令牌清理、重复 `@keyframes`、死代码、`HashSet` 替换、空 `catch` 补日志、`.env.example` | Flash / Haiku / Mini | 单文件、行为不变、可快速 diff 审查 |
 | **高阶推理** | 关键 `O(n²)` 或锁瓶颈、鉴权/IDOR 漏洞、核心自愈机制、跨文件状态机 | Opus / Pro / Reasoning | **重写前必须有严格的特征化快照** |
-| **豁免** | 高风险 × 中低收益的一切 | —— | 写入豁免区，**禁止触碰** |
+| **豁免** | 高风险 × 中低收益的可维护性、风格、性能项 | —— | 写入豁免区，**禁止触碰**；安全漏洞永不豁免 |
 
 > 中风险项按作用域分流：**单文件**下沉到轻量模型，**跨文件或涉及状态机**上升至高阶模型。
 > 判定标准是「一次改动能否在一个文件内闭合」。
+
+### 严重度分级
+
+风险 × 收益决定「修不修、谁修」，严重度决定「先修谁」。报告的行动清单按此排序：
+
+| 级别 | 判据 | 处理 |
+| :---: | :--- | :--- |
+| **P0** | 任务无法完成、数据可能损坏、鉴权可绕过或跨租户越权、页面打不开 | 第一优先，先于一切；安全漏洞不适用豁免 |
+| **P1** | 真实使用受阻，或违反 WCAG AA / 对外契约 | 发布前必须修 |
+| **P2** | 有绕行方案的困扰 | 下一轮 |
+| **P3** | 无真实用户影响 | 只报少量，避免埋掉重点 |
+
+每条发现固定六要素：`file:line` 位置、类别、用户影响、违反的标准（WCAG 条目 / Web Vitals 预算 / 契约）、修复方案、执行档位（`fast` / `opus` / `exempt`）。
 
 ---
 
@@ -219,14 +241,17 @@ Stage 1 的证据**按目录与调用图聚合**，不重新扫描源码，只�
 
 报告首页展示总分与分级结论。评分不是目的，而是让「现在能不能交付」有一个共同的锚点。
 
-| 维度 | 权重 | 主要考察点 | 常见扣分源 |
-| :--- | :---: | :--- | :--- |
-| **UI 控件收敛度** | 15 | 六类控件的令牌统一与组件合并程度 | 各页面手写重复控件 |
-| **非补丁与模块化** | 15 | 模块血统、内聚性、六大异味数量 | God Object、God utils、散点功能 |
-| **性能与数学健康度** | 20 | 复杂度、数值稳定性、内存与 I/O | `O(n²)`、N+1、浮点货币、无界缓存 |
-| **架构秩序与抗风险** | 20 | 分层纪律、自愈、降级、极端路径 | 跨层调用、无熔断、无超时 |
-| **安全、数据完整性与可观测性** | 20 | 鉴权、注入、幂等、事务、日志与追踪 | IDOR、空 catch、无请求 ID |
-| **发布就绪、依赖与可测性** | 10 | a11y/i18n、构建可移植、依赖收敛、测试质量 | 重复库、无锁文件、只测 happy path |
+| 维度 | 权重 | 主要考察点 | 证据来源 | 常见扣分源 |
+| :--- | :---: | :--- | :--- | :--- |
+| **UI 控件收敛度** | 15 | 六类控件的令牌统一、组件合并、状态覆盖一致性 | frontend-audit 1–4、6 | 各页面手写重复控件、同控件两套实现 |
+| **非补丁与模块化** | 15 | 模块血统、耦合/内聚类型、六大异味、过度工程 | backend-audit 1–2、full-spectrum 1 | God Object、God utils、散点功能、单实现接口 |
+| **性能与数学健康度** | 20 | 复杂度、数值稳定性、内存、I/O、渲染、动效成本 | perf-math 全篇、frontend-audit 5、8 | `O(n²)`、N+1、浮点货币、无界缓存、`transition: all` |
+| **架构秩序与抗风险** | 20 | 分层纪律、并发、超时、退避、熔断、舱壁、恢复 | backend-audit 6、8 | 跨层调用、锁跨 `await`、无熔断、无超时 |
+| **安全、数据完整性与可观测性** | 20 | 鉴权、注入、幂等、事务、迁移、日志与追踪 | backend-audit 3–5、7、9 | IDOR、空 catch、无请求 ID、无幂等键 |
+| **发布就绪、依赖与可测性** | 10 | a11y/i18n、构建可移植、依赖收敛、测试质量、迁移与运维 | backend-audit 10–11、frontend-audit 7、9 | 重复库、无锁文件、只测 happy path、缺回滚流程 |
+
+某一维度若未实际取证（项目没有后端、没有测试可读），在报告中标明并按其适用分值归一化，
+不靠猜加减分。
 
 **参考分级**（用于填写 `verdict` 字段的示意口径，可按项目调整）：
 
@@ -236,6 +261,25 @@ Stage 1 的证据**按目录与调用图聚合**，不重新扫描源码，只�
 | 70–84 | 成长期 · 局部收敛 | 轻量模型清理 + 少量高阶重写 |
 | 50–69 | 草稿态 · 先立骨架 | 先定边界与契约，再分批重构 |
 | < 50 | 高风险 · 暂停扩功能 | 优先安全与正确性，冻结新特性 |
+
+---
+
+## 审查纪律
+
+清单负责「找什么」，纪律负责「什么值得说、按什么顺序说、什么时候算查完」。
+完整规则在 [`references/review-discipline.md`](references/review-discipline.md)，最常被跳过的几条：
+
+| 纪律 | 含义 |
+| :--- | :--- |
+| **证据先行** | 没有 `file:line` 或实测值的发现不算发现；有证据的发现除非给出反证，否则成立 |
+| **两类证据分开** | 确定性证据（源码命中、实测比值、可数查询）可定 P0/P1；判断类（观感、气质）只到 P3，且不触发重写 |
+| **没查 ≠ 没问题** | 未覆盖区块写进覆盖表并标 `skipped`，附原因，不当作通过 |
+| **排序** | 证据有效性 → P0 正确性/安全 → P1 契约/a11y → P2 工艺 → P3 打磨（少量） |
+| **上限** | 详细展开 3–5 条优先问题；交接文档最多约 8 条实质修复 |
+| **两轮封顶** | 修复最多两轮；某一轮没有解决任何问题就停下并如实报告 |
+| **范围诚实** | 结论只覆盖实际查过的范围；报告开头声明方法（完整 / 仅源码 / 部分） |
+| **措辞** | 缺陷 + 条件 + 后果 + 修法，一句话；不写「建议考虑」「你应该」 |
+| **不加分也不软化** | 投入的工时不是理由；验证输出里看不到的修复等于没修 |
 
 ---
 
@@ -250,11 +294,11 @@ AI 只需要填充一个 `window.REPORT_DATA` 对象，模板负责全部渲染�
 | :---: | :--- | :--- |
 | **Hero** | 总分环、一句人话总结、4 个 KPI、六维进度条 | 默认展开，首屏可见 |
 | **行动清单** | 改造项、风险 × 收益、推荐模型、执行说明 | 主表格，默认可见 |
-| **抽屉 01** | 架构分层、抗风险三问、发布门禁 | `<details>` 按需展开 |
+| **抽屉 01** | 架构分层、抗风险三问、发布门禁、走查覆盖表 | `<details>` 按需展开 |
 | **抽屉 02** | 前端控件大类盘点（令牌 vs 组件） | `<details>` |
 | **抽屉 03** | 后端模块血统树与中等异味 | `<details>`，可折叠树 |
 | **抽屉 04** | 性能热点、数学损失与资源浪费 | `<details>` |
-| **抽屉 05** | 安全边界、状态机、可观测性与豁免区 | `<details>`，含「虽然丑但别乱动」清单 |
+| **抽屉 05** | 安全边界、状态机、可观测性、豁免区与正向发现 | `<details>`，含「虽然丑但别乱动」与「已经不错，保持住」清单 |
 
 ### 写作纪律
 
@@ -299,7 +343,17 @@ draft-to-opus/
 ├── assets/
 │   └── report-template.html          # 单文件 Editorial 报告模板（填充 REPORT_DATA）
 └── references/
-    ├── perf-math-checklist.md        # 性能、数学、内存、I/O、并发、渲染、容错清单
+    ├── frontend-audit.md             # 十节：a11y、字体、布局、主题、动效、状态、加固、性能、响应式、实现完整性
+    ├── backend-audit.md              # 十一节：分层、契约、数据、鉴权、注入、并发、错误、韧性、可观测、测试、依赖
+    ├── design-quality.md             # 判断层：表面模式、色彩预算、密度、简化、动效边界、数据可视化、组件词汇
+    ├── defect-patterns.md            # 具体缺陷形状：二阶注入、XSS 汇点、资源泄漏、状态竞态、带数字的性能缺陷、分流纪律
+    ├── detection-signals.md          # 可 grep / 可测的信号清单，用于低成本定位候选
+    ├── README.md                     # 参考索引：何时读哪个文件、覆盖映射
+    ├── quick-checklist.md            # 快审 25 条二元检查（skim / 单模块）
+    ├── detector-rules.md             # 全部可测规则的数值门槛、项目级门禁、0–4 评分锚点
+    ├── ecosystem-traps.md            # 18 个生态的惯用法陷阱（React/Vue/TS/Python/Go/Rust/Java/C#/Swift/Kotlin/Dart/PHP/Ruby/NestJS/Svelte/Angular/FastAPI/Django）
+    ├── review-discipline.md          # 证据规则、排序、上限、措辞、完成判定、方法声明
+    ├── perf-math-checklist.md        # 性能、数学、内存、I/O、并发、渲染、容错、测量纪律
     ├── full-spectrum-audit.md        # 六大异味、安全、数据、可观测、发布就绪清单
     └── handoff-template.md           # REFACTOR_HANDOFF.md 模板
 ```
@@ -307,7 +361,12 @@ draft-to-opus/
 | 文件 | 何时被读取 |
 | :--- | :--- |
 | `SKILL.md` | 技能被触发时，作为唯一入口 |
-| `references/perf-math-checklist.md` | Stage 1 后端与数学走查 |
+| `references/detection-signals.md` | Stage 1 开始时，用信号搜索定位候选，避免全仓阅读 |
+| `references/frontend-audit.md` | Stage 1 前端十节走查、Stage 2 控件归并 |
+| `references/backend-audit.md` | Stage 1 后端十一节走查、Stage 2 边界与韧性聚类 |
+| `references/design-quality.md` | 确定了表面模式之后，判断配色 / 密度 / 简化 / 动效 / 可视化是否成立 |
+| `references/defect-patterns.md` | 某条清单命中时，取具体缺陷形状与措辞、判定是否阻断 |
+| `references/perf-math-checklist.md` | Stage 1 性能与数学深度走查 |
 | `references/full-spectrum-audit.md` | Stage 2 安全 / 数据 / 测试边界 |
 | `assets/report-template.html` | 阶段 2 生成报告 |
 | `references/handoff-template.md` | 阶段 3 交付时 |
@@ -364,7 +423,7 @@ git clone https://github.com/HIMKUG/draft-to-opus.git "$env:USERPROFILE\.claude\
 | `plainSummary` | `string` | ✓ | 一句大白话总结，首屏展示 |
 | `kpis[]` | `{ val, lbl }` | ✓ | 四个关键数字，如「6 项 / 建议修复」 |
 | `dimensions[]` | `{ name, score, max }` | ✓ | 六维得分，渲染为进度条 |
-| `actions[]` | `{ name, riskPayoff, model, desc }` | ✓ | 行动清单；`model` 取 `fast` 或 `opus` |
+| `actions[]` | `{ severity, name, riskPayoff, model, desc }` | ✓ | 行动清单；`severity` 取 `p0`–`p3`（渲染时按此排序），`model` 取 `fast` 或 `opus` |
 | `archLayers[]` | `{ title, items[], note }` | ○ | 架构分层栈 |
 | `resilience[]` | `{ title, body }` | ○ | 抗风险三问卡片 |
 | `frontendInventory[]` | `{ category, variants, action, note }` | ○ | 前端控件盘点表 |
@@ -372,10 +431,17 @@ git clone https://github.com/HIMKUG/draft-to-opus.git "$env:USERPROFILE\.claude\
 | `perfLosses[]` | `{ category, location, issue, fix, impact }` | ○ | 性能与数学损失表 |
 | `deepAudit[]` | `{ domain, location, issue, fix, impact }` | ○ | 安全与数据审查表 |
 | `exemptions[]` | `string[]` | ○ | 「虽然丑但别乱动」豁免清单 |
+| `positives[]` | `string[]` | ○ | 「已经不错，保持住」——正向发现，防止报告读成拆除令 |
+| `coverage[]` | `{ area, status, evidence }` | ○ | 走查覆盖表；`status` 取 `done` / `partial` / `skipped`，未查的必须写明原因 |
+| `frontendSections[]` | `{ name, score, note }` | ○ | 前端十节评分（0–4），渲染在抽屉 02 |
 
-> 渲染端另有 `provMap` 与 `modelMap` 两个固定映射：
+> `coverage` 不是装饰：它把「没发现问题」和「没查」分开。某区块标记为 `skipped` 时，
+> 该维度在评分中归一化，不得当作满分。
+
+> 渲染端另有 `provMap`、`modelMap`、`sevMap` 三个固定映射：
 > `pro / semi / draft` 对应「专业 / 半手写 / 手写草稿」，
-> `fast / opus` 对应「轻量快速模型 / 高阶推理模型」。填充时只写键值，不写文案。
+> `fast / opus` 对应「轻量快速模型 / 高阶推理模型」，
+> `p0`–`p3` 对应严重度标签。填充时只写键值，不写文案；所有字段在渲染前统一转义。
 
 ---
 
